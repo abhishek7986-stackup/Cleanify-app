@@ -24,7 +24,7 @@ export default async function AppBookingsPage() {
       .from("jobs")
       .select(SELECT)
       .eq("source", "app")
-      .neq("status", "DRAFT")
+      .not("status", "in", "(DRAFT,CANCELLED,NO_SHOW)")
       .gte("service_date", today)
       .order("scheduled_start")
       .limit(50),
