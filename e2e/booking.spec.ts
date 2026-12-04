@@ -94,6 +94,14 @@ async function bookUpToReview(page: Page, serviceTitle: RegExp, signIn: boolean)
 test("customer books in the app; office assigns; crew works it; customer sees it done", async ({ browser }) => {
   // Earlier runs count against the test number's OTP limit (5 an hour).
   await db(`delete from customer_otps where phone = $1`, [PHONE]);
+  // Jobs left open by an earlier failed run would hold slots and stand ahead
+  // of today's jobs in Ravi's queue.
+  await db(
+    `update jobs set status = 'CANCELLED', internal_notes = internal_notes || ' · automated test'
+      where status not in ('COMPLETED', 'CANCELLED')
+        and id in (select b.job_id from bookings b join customers c on c.id = b.customer_id where c.phone = $1)`,
+    [PHONE],
+  );
   const customer = await customerPage(browser);
   const priya = await pageAs(browser, "priya");
   let tankBooking = "";
@@ -186,6 +194,11 @@ test("customer books in the app; office assigns; crew works it; customer sees it
   await db(`update jobs set scheduled_start = (( (now() at time zone 'Asia/Kolkata')::date + time '06:00' + interval '1 minute' * x.n) at time zone 'Asia/Kolkata')
               from (select $1::uuid as id, 1 as n union all select $2::uuid, 2) x where jobs.id = x.id`, [jobs[0].id, jobs[1].id]);
 
+  // The scheduler builds Ravi's day from its queue about once a minute; run it now.
+  await db(`select public.drain_recompute_queue(50)`);
+  await expect
+    .poll(async () => (await db(`select count(*)::int n from day_rosters where supervisor_id = (select id from auth.users where email = 'ravi@cleanify.internal') and roster_date = $1`, [istToday()]))[0].n, { timeout: 90_000 })
+    .toBe(1);
   await resetRaviToday();
   const ravi = await pageAs(browser, "ravi", { geolocation: DEPOT });
 
