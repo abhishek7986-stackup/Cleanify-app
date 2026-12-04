@@ -86,6 +86,8 @@ async function bookUpToReview(page: Page, serviceTitle: RegExp, signIn: boolean)
 }
 
 test("customer books in the app; office assigns; crew works it; customer sees it done", async ({ browser }) => {
+  // Earlier runs count against the test number's OTP limit (5 an hour).
+  await db(`delete from customer_otps where phone = $1`, [PHONE]);
   const customer = await customerPage(browser);
   const priya = await pageAs(browser, "priya");
   let tankBooking = "";
