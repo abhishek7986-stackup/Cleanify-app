@@ -28,7 +28,7 @@ const DEPOT = {
 };
 const SITE = { latitude: 17.4401, longitude: 78.3489, accuracy: 10 };
 
-test.describe.configure({ mode: "serial", timeout: 20 * 60_000 });
+test.describe.configure({ mode: "serial", timeout: 12 * 60_000 });
 
 async function resetRaviToday() {
   const where = `supervisor_id = (select id from auth.users where email = 'ravi@cleanify.internal') and roster_date = $1`;
@@ -53,6 +53,16 @@ async function customerPage(browser: Browser) {
   return ctx.newPage();
 }
 
+/** After a correct code: a first sign-in asks for the name, a later one goes straight on. */
+async function finishSignIn(page: Page) {
+  const nameBox = page.getByLabel("Your name");
+  await expect(nameBox.or(page.getByText("Your booking")).or(page.getByLabel("House, building and street")).or(page.getByRole("radio", { name: /A new address/ })).first()).toBeVisible({ timeout: 30_000 });
+  if (await nameBox.isVisible()) {
+    await nameBox.fill(NAME);
+    await page.getByRole("button", { name: "Continue" }).click();
+  }
+}
+
 /** From a service page to the review step: first free slot, the map's pin, a typed address. */
 async function bookUpToReview(page: Page, serviceTitle: RegExp, signIn: boolean) {
   await go(page, "/book");
@@ -66,14 +76,10 @@ async function bookUpToReview(page: Page, serviceTitle: RegExp, signIn: boolean)
     await page.getByRole("button", { name: "Send code" }).click();
     await page.getByLabel("6-digit code").fill(OTP);
     await page.getByRole("button", { name: "Continue" }).click();
-    const nameBox = page.getByLabel("Your name");
-    if (await nameBox.isVisible({ timeout: 8_000 }).catch(() => false)) {
-      await nameBox.fill(NAME);
-      await page.getByRole("button", { name: "Continue" }).click();
-    }
+    await finishSignIn(page);
   }
 
-  await page.waitForURL(/\/book\/s\//);
+  await page.waitForURL(/\/book\/s\//, { timeout: 30_000 });
   const newAddress = page.getByRole("radio", { name: /A new address/ });
   if (await newAddress.isVisible({ timeout: 3_000 }).catch(() => false)) {
     // A saved address from an earlier run is fine to reuse.
@@ -122,12 +128,8 @@ test("customer books in the app; office assigns; crew works it; customer sees it
     await expect(customer.getByText(/That code is not right/)).toBeVisible();
     await customer.getByLabel("6-digit code").fill(OTP);
     await customer.getByRole("button", { name: "Continue" }).click();
-    const nameBox = customer.getByLabel("Your name");
-    if (await nameBox.isVisible({ timeout: 8_000 }).catch(() => false)) {
-      await nameBox.fill(NAME);
-      await customer.getByRole("button", { name: "Continue" }).click();
-    }
-    await customer.waitForURL(/step=address/);
+    await finishSignIn(customer);
+    await customer.waitForURL(/step=address/, { timeout: 30_000 });
     const typed = customer.getByLabel("House, building and street");
     if (await typed.isVisible({ timeout: 3_000 }).catch(() => false)) {
       await typed.fill("Flat 12, E2E Residency, Gachibowli");
