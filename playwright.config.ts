@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -8,6 +9,20 @@ import { defineConfig, devices } from "@playwright/test";
  * Chromium's fake camera stands in for the phone camera.
  */
 process.loadEnvFile(".env.local");
+
+// Customer booking app (e2e/booking.spec.ts): a fixed-code test number and
+// the fake payment gateway, for the test server only. The code is derived
+// from a local secret so it is the same in the runner and the server and is
+// never written down anywhere.
+const E2E_PHONE = "+919000000102";
+const E2E_OTP = String(
+  parseInt(createHash("sha256").update(`e2e-otp:${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`).digest("hex").slice(0, 8), 16) % 1_000_000,
+).padStart(6, "0");
+process.env.E2E_CUSTOMER_PHONE = E2E_PHONE;
+process.env.E2E_CUSTOMER_OTP = E2E_OTP;
+process.env.OTP_TEST_NUMBERS = `${E2E_PHONE}:${E2E_OTP}`;
+process.env.PAYMENT_GATEWAY = "test";
+process.env.PAYMENT_TEST_MODE_ALLOWED = "1";
 
 const PORT = 3100;
 

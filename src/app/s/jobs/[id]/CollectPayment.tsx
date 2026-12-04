@@ -23,6 +23,7 @@ export function CollectPayment({
   upi,
   workers,
   office,
+  prepaid = null,
 }: {
   jobId: string;
   jobNumber: string;
@@ -30,6 +31,94 @@ export function CollectPayment({
   upi: { id: string; name: string } | null;
   workers: { id: string; full_name: string }[];
   /** Who to ring when there is no photo of the payment. */
+  office: { full_name: string; phone: string } | null;
+  /** Paid online in the customer app: nothing to collect. */
+  prepaid?: { amount: number; bookingNumber: string } | null;
+}) {
+  if (prepaid) return <PrepaidPayment jobId={jobId} prepaid={prepaid} workers={workers} />;
+  return <CollectPaymentForm jobId={jobId} jobNumber={jobNumber} quoted={quoted} upi={upi} workers={workers} office={office} />;
+}
+
+function PrepaidPayment({
+  jobId,
+  prepaid,
+  workers,
+}: {
+  jobId: string;
+  prepaid: { amount: number; bookingNumber: string };
+  workers: { id: string; full_name: string }[];
+}) {
+  const router = useRouter();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [alone, setAlone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className="sheet -mx-4 space-y-4 px-4 py-5">
+      <div>
+        <h2 className="text-lg font-semibold text-slate-900">Paid online</h2>
+        <p className="flex items-center gap-2 text-[0.9375rem] text-slate-700">
+          <span className="size-2.5 rounded-full bg-ok-600" aria-hidden />
+          The customer paid {rupees(prepaid.amount)} in the app ({prepaid.bookingNumber}). Do not take any money.
+        </p>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-1.5 text-sm font-medium text-slate-700">Who worked with you on this job?</legend>
+        {workers.map((w) => (
+          <label key={w.id} className="tap flex items-center gap-3 rounded-xl border border-slate-900/10 px-3">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={picked.includes(w.id)}
+              onChange={(e) => {
+                setAlone(false);
+                setPicked((p) => (e.target.checked ? [...p, w.id] : p.filter((x) => x !== w.id)));
+              }}
+            />
+            <span className="font-medium text-slate-800">{w.full_name}</span>
+          </label>
+        ))}
+        <label className="tap flex items-center gap-3 rounded-xl border border-slate-900/10 px-3">
+          <input type="checkbox" className="size-5" checked={alone} onChange={(e) => { setAlone(e.target.checked); if (e.target.checked) setPicked([]); }} />
+          <span className="font-medium text-slate-800">I worked alone</span>
+        </label>
+      </fieldset>
+      {error ? <p role="alert" className="rounded-xl bg-danger-50 p-3 text-sm text-danger-700">{error}</p> : null}
+      <button
+        type="button"
+        disabled={busy || (!alone && picked.length === 0)}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          const { error: err } = await (createClient().rpc as unknown as (fn: string, args: object) => Promise<{ error: { message: string } | null }>)(
+            "record_prepaid_job_payment",
+            { p_job_id: jobId, p_worker_ids: alone ? [] : picked },
+          );
+          setBusy(false);
+          if (err) setError(err.message);
+          else router.refresh();
+        }}
+        className="tap-lg w-full rounded-lg bg-brand-950 font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500"
+      >
+        {busy ? "Saving…" : "Confirm: paid online"}
+      </button>
+    </section>
+  );
+}
+
+function CollectPaymentForm({
+  jobId,
+  jobNumber,
+  quoted,
+  upi,
+  workers,
+  office,
+}: {
+  jobId: string;
+  jobNumber: string;
+  quoted: number | null;
+  upi: { id: string; name: string } | null;
+  workers: { id: string; full_name: string }[];
   office: { full_name: string; phone: string } | null;
 }) {
   const router = useRouter();

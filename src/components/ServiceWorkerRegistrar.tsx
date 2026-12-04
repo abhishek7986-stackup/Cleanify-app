@@ -13,6 +13,8 @@ import { flushUploadQueue } from "@/lib/upload-queue";
 export function ServiceWorkerRegistrar() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
+    // The customer app (/book) has its own worker scoped to /book/.
+    if (window.location.pathname.startsWith("/book")) return;
 
     // Never run the service worker in development. It fights HMR, and its
     // offline fallback gets stuck serving the offline page for the rest of the

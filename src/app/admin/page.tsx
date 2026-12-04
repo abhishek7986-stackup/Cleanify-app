@@ -8,6 +8,7 @@ import { getPendingApprovalCount } from "@/lib/data/approvals";
 import { createClient } from "@/lib/supabase/server";
 import { istDate } from "@/lib/domain/checkin-policy";
 import { TeamNowLink } from "@/components/TeamNowLink";
+import Link from "next/link";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -35,6 +36,12 @@ export default async function AdminDashboard() {
     .from("staff_applications")
     .select("id", { count: "exact", head: true })
     .eq("status", "PENDING");
+  const { count: appToAssign } = await supabase
+    .from("jobs")
+    .select("id", { count: "exact", head: true })
+    .eq("source" as never, "app")
+    .eq("status", "DRAFT")
+    .gte("service_date", today);
 
   const jobs = jobsRes.data ?? [];
   const rosters = rostersRes.data ?? [];
@@ -49,6 +56,15 @@ export default async function AdminDashboard() {
       <div className="space-y-4">
         <InstallGate audience="approver" />
         <ApprovalsWaiting count={waiting} />
+        <Link href="/sales/app" className="sheet -mx-4 flex min-h-14 items-center justify-between gap-3 px-4 active:bg-slate-50">
+          <span className="flex items-center gap-2.5 font-semibold text-slate-900">
+            {appToAssign ? <span className="size-2.5 animate-pulse rounded-full bg-amber-500" aria-hidden /> : null}
+            {appToAssign ? `New app bookings to assign: ${appToAssign}` : "Customer app: bookings, capacity, prices"}
+          </span>
+          <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m9 5 7 7-7 7" />
+          </svg>
+        </Link>
         <TeamNowLink />
         {schedulerStale ? (
           <div className="rounded-lg border border-danger-100 bg-danger-50 p-4">

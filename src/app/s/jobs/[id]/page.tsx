@@ -122,6 +122,12 @@ export default async function SupervisorJobPage(props: PageProps<"/s/jobs/[id]">
       ])
     : [{ data: null }, { data: null }, { data: null }, { data: null }];
   const office = contact?.[0] ?? null;
+  // Booked and paid in the customer app: nothing to collect, only who worked.
+  const bookingInfo = canCollect
+    ? ((await (supabase.rpc as unknown as (fn: string, args: object) => Promise<{ data: unknown }>)("job_booking_info", { p_job_id: job.id }))
+        .data as { booking_number: string; pay_status: string; total: number } | null)
+    : null;
+  const prepaid = bookingInfo?.pay_status === "paid" ? { amount: Number(bookingInfo.total), bookingNumber: bookingInfo.booking_number } : null;
   const callPending = (paid ?? []).some((p) => p.proof_kind === "call" && !p.proof_confirmed_at);
 
   return (
@@ -238,6 +244,7 @@ export default async function SupervisorJobPage(props: PageProps<"/s/jobs/[id]">
             upi={(upiSetting?.value as { id: string; name: string } | undefined) ?? null}
             workers={workers ?? []}
             office={office}
+            prepaid={prepaid}
           />
         ) : null}
         {waitFor ? (

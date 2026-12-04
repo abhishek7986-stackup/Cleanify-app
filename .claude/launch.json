@@ -28,6 +28,20 @@
         "dev:mac"
       ],
       "port": 3001
+    },
+    {
+      "name": "cleanify-book-dev",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "PAYMENT_GATEWAY=test",
+        "npm",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3005"
+      ],
+      "port": 3005
     }
   ]
 }

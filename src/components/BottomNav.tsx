@@ -84,6 +84,12 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="m8.8 12 2.2 2.2 4.2-4.4" />
     </>
   ),
+  app: (
+    <>
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+      <path d="M10.5 18.5h3" />
+    </>
+  ),
   users: (
     <>
       <circle cx="9" cy="8.5" r="3.2" />

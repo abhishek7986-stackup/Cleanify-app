@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { UserRole } from "@/lib/domain/database";
+import { CUSTOMER_COOKIE } from "@/lib/book/constants";
 
 /**
  * Proxy — what Next.js called Middleware before v16.
@@ -37,7 +38,48 @@ const ROLE_PREFIX: Record<UserRole, string[]> = {
 // checks its own shared secret.
 const PUBLIC_PATHS = ["/login", "/auth", "/offline", "/api/time", "/join", "/api/join", "/api/dispatch"];
 
+/**
+ * The customer booking app (/book, /api/book) has its own session cookie and
+ * none of the staff routing. On the customer domain (CUSTOMER_HOST, e.g.
+ * book.cleanify.in) every non-customer page leads to /book.
+ */
+function isCustomerPath(path: string) {
+  return path === "/book" || path.startsWith("/book/") || path.startsWith("/api/book/") || path.startsWith("/.well-known/");
+}
+
+async function customerProxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookieOptions: { name: CUSTOMER_COOKIE },
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
+          response = NextResponse.next({ request });
+          for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
+        },
+      },
+    },
+  );
+  await supabase.auth.getClaims();
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
+  const customerHost = process.env.CUSTOMER_HOST;
+  if (customerHost && request.headers.get("host") === customerHost && !isCustomerPath(request.nextUrl.pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/book";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+  if (isCustomerPath(request.nextUrl.pathname)) return customerProxy(request);
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -122,6 +164,6 @@ export const config = {
      * /login will not register. maplibre/ is the map's worker, loaded as a
      * plain script; redirected to /login it breaks every map.
      */
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|icons/|maplibre/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2?)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|book/sw.js|icons/|maplibre/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2?)$).*)",
   ],
 };

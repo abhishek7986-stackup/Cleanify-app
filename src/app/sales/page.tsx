@@ -21,6 +21,7 @@ const SALES_NAV = [
   { href: "/sales/new", label: "New job" },
   { href: "/sales/approvals", label: "Approvals" },
   { href: "/sales/payments", label: "Payments" },
+  { href: "/sales/app", label: "App" },
 ];
 
 export default async function SalesToday(props: PageProps<"/sales">) {
@@ -29,7 +30,7 @@ export default async function SalesToday(props: PageProps<"/sales">) {
   const tab = sp.tab === "done" ? "done" : "assigned";
 
   const supabase = await createClient();
-  const [profile, jobs, waiting, handRes, callRes] = await Promise.all([
+  const [profile, jobs, waiting, handRes, callRes, appRes] = await Promise.all([
     requireRole("sales_rep"),
     getDayJobs(date),
     getPendingApprovalCount(),
@@ -44,7 +45,15 @@ export default async function SalesToday(props: PageProps<"/sales">) {
       .eq("proof_kind", "call")
       .is("proof_confirmed_at", null)
       .is("voided_at", null),
+    // App bookings still waiting for a crew.
+    supabase
+      .from("jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("source" as never, "app")
+      .eq("status", "DRAFT")
+      .gte("service_date", istDate()),
   ]);
+  const appCount = appRes.count ?? 0;
   const callCount = callRes.data?.length ?? 0;
   const callTotal = (callRes.data ?? []).reduce((n, p) => n + Number(p.amount), 0);
   const handoverCount = handRes.data?.length ?? 0;
@@ -65,6 +74,17 @@ export default async function SalesToday(props: PageProps<"/sales">) {
           }))}
         />
         <ApprovalsWaiting count={waiting} />
+        {appCount ? (
+          <Link href="/sales/app" className="sheet -mx-4 flex min-h-14 items-center justify-between gap-3 px-4 active:bg-slate-50">
+            <span className="flex items-center gap-2.5 font-semibold text-slate-900">
+              <span className="size-2.5 animate-pulse rounded-full bg-amber-500" aria-hidden />
+              New app bookings to assign: {appCount}
+            </span>
+            <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="m9 5 7 7-7 7" />
+            </svg>
+          </Link>
+        ) : null}
         {handoverCount ? (
           <Link href="/sales/payments" className="sheet -mx-4 flex min-h-14 items-center justify-between gap-3 px-4 active:bg-slate-50">
             <span className="flex items-center gap-2.5 font-semibold text-slate-900">

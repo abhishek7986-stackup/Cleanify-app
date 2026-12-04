@@ -15,5 +15,6 @@ export function officeNav(profile: Profile) {
         { href: "/sales/new", label: "New job" },
         { href: "/sales/approvals", label: "Approvals" },
         { href: "/sales/payments", label: "Payments" },
+        { href: "/sales/app", label: "App" },
       ];
 }
