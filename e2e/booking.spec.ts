@@ -117,7 +117,7 @@ test("customer books in the app; office assigns; crew works it; customer sees it
     await customer.getByRole("button", { name: "Send code" }).click();
     await customer.getByLabel("6-digit code").fill("000000");
     await customer.getByRole("button", { name: "Continue" }).click();
-    await expect(customer.getByRole("alert")).toContainText("not right");
+    await expect(customer.getByText(/That code is not right/)).toBeVisible();
     await customer.getByLabel("6-digit code").fill(OTP);
     await customer.getByRole("button", { name: "Continue" }).click();
     const nameBox = customer.getByLabel("Your name");
