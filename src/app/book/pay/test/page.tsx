@@ -5,6 +5,8 @@ import { activeGateway } from "@/lib/book/gateway";
 import { requireCustomer } from "@/lib/book/server";
 
 export const metadata = { title: "Test payment" };
+// The gateway is read from the environment at request time, not at build.
+export const dynamic = "force-dynamic";
 
 /** The fake gateway's page (PAYMENT_GATEWAY=test). Never reachable otherwise. */
 export default async function TestPayPage(props: PageProps<"/book/pay/test">) {
